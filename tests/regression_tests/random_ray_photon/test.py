@@ -118,7 +118,8 @@ def test_random_ray_photon_source_bias(run_in_tmpdir):
         ('source mismatch', 'does not match'),
         ('source energy', 'outside the MGXS group structure'),
         ('eigenvalue', 'only supported in fixed-source mode'),
-        ('adjoint', 'Adjoint photon'),
+        ('adjoint source mismatch', "particle type 'neutron' does not match"),
+        ('weight window mismatch', "Weight window.*particle type 'neutron' does not match"),
     ],
 )
 def test_random_ray_photon_validation(tmp_path, invalid_input, error):
@@ -133,8 +134,21 @@ def test_random_ray_photon_validation(tmp_path, invalid_input, error):
             model.settings.source[0].energy = openmc.stats.delta_function(2.1e6)
         elif invalid_input == 'eigenvalue':
             model.settings.run_mode = 'eigenvalue'
-        else:
+        elif invalid_input == 'adjoint source mismatch':
+            # The adjoint source particle must match the photon MGXS library
+            cell = next(iter(model.geometry.get_all_cells().values()))
             model.settings.random_ray['adjoint'] = True
+            model.settings.random_ray['adjoint_source'] = \
+                openmc.IndependentSource(
+                    particle='neutron',
+                    energy=openmc.stats.Discrete([1.0e6], [1.0]),
+                    constraints={'domains': [cell]})
+        else:
+            # A neutron weight window generator would never be scored when
+            # transporting photons
+            mesh = model.tallies[0].filters[0].mesh
+            model.settings.weight_window_generators = \
+                openmc.WeightWindowGenerator(mesh, method='fw_cadis')
 
         with pytest.raises(RuntimeError, match=error):
             model.run(openmc_exec=config['exe'])

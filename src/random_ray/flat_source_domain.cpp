@@ -222,7 +222,7 @@ void FlatSourceDomain::demotion_step()
           if (gp != g) {
             feed += sigma_s_[scatter_offset + g * negroups_ + gp] * phi;
           }
-          if (settings::create_fission_neutrons) {
+          if (data::mg.particle_type_.is_neutron() && settings::create_fission_neutrons) {
             feed +=
               chi * nu_sigma_f_[material_offset + gp] * phi * inverse_k_eff;
           }
